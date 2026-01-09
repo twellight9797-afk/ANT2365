@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium CRM</title>
+    <style>
+        :root { --red: #ff453a; --yellow: #ffd60a; --green: #32d74b; --blue: #0a84ff; --bg: #000; --card: #1c1c1e; }
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: #fff; margin: 0; padding: 10px; }
+        .container { max-width: 500px; margin: auto; }
+        input, textarea { width: 100%; padding: 14px; background: #2c2c2e; border: none; color: #fff; border-radius: 12px; box-sizing: border-box; margin-bottom: 10px; font-size: 15px; }
+        .search-bar { position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 100; }
+        .search-input { border: 2px solid var(--blue); border-radius: 15px; background: #1c1c1e; font-size: 16px; }
+        .result-item { background: var(--card); padding: 15px; border-radius: 18px; margin-bottom: 12px; border-left: 6px solid; }
+        .btn-save { width: 100%; padding: 16px; background: var(--blue); color: #fff; border-radius: 14px; border: none; font-weight: bold; font-size: 16px; margin-top: 10px; }
+        .level-picker { display: flex; gap: 10px; margin-bottom: 15px; }
+        .level-picker label { flex: 1; padding: 10px; text-align: center; background: #2c2c2e; border-radius: 10px; font-size: 12px; }
+        #loading { display: none; text-align: center; color: var(--yellow); padding: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="search-bar">
+        <input type="text" id="searchInput" class="search-input" placeholder="နာမည်အစစာလုံး ရိုက်ရှာပါ..." oninput="handleSearch()">
+    </div>
+    
+    <div id="searchResults"></div>
+
+    <div style="background: #111; padding: 20px; border-radius: 20px; border: 1px solid #333; margin-top: 10px;">
+        <h3 style="margin-top:0; color: var(--blue);">+ New Record</h3>
+        <input type="text" id="custName" placeholder="Customer Name">
+        
+        <div class="level-picker">
+            <label><input type="radio" name="level" value="red"> <span style="color:var(--red)">● Red</span></label>
+            <label><input type="radio" name="level" value="yellow"> <span style="color:var(--yellow)">● Yellow</span></label>
+            <label><input type="radio" name="level" value="green" checked> <span style="color:var(--green)">● Green</span></label>
+        </div>
+
+        <div id="issueWrapper">
+            <input type="text" id="issueIn" placeholder="Issue (ပြဿနာ)">
+            <textarea id="solIn" rows="2" placeholder="Solution (ဖြေရှင်းနည်း)"></textarea>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+            <input type="text" id="orderVal" placeholder="Order">
+            <input type="text" id="changeVal" placeholder="Change">
+        </div>
+
+        <button id="saveBtn" class="btn-save" onclick="handleSave()">Save to Cloud</button>
+        <div id="loading">Updating Cloud... Please wait...</div>
+    </div>
+</div>
+
+<script>
+    const WEB_URL = "https://script.google.com/macros/s/AKfycbwv2lj4gVikGzXNJrymgy_zeGafVyakI7frRtb1FF34u2Uk7aEPSWZwUmObwCAn-3bBxA/exec";
+
+    async function handleSave() {
+        const name = document.getElementById('custName').value.trim();
+        if(!name) return alert("နာမည်ထည့်ပါ");
+
+        document.getElementById('saveBtn').style.display = 'none';
+        document.getElementById('loading').style.display = 'block';
+
+        const data = {
+            action: "save",
+            data: {
+                name: name,
+                level: document.querySelector('input[name="level"]:checked').value,
+                issueArray: [{prob: document.getElementById('issueIn').value, ans: document.getElementById('solIn').value}],
+                order: document.getElementById('orderVal').value,
+                change: document.getElementById('changeVal').value
+            }
+        };
+
+        try {
+            await fetch(WEB_URL, { method: "POST", mode: "no-cors", body: JSON.stringify(data) });
+            alert("Saved to Cloud!");
+            location.reload();
+        } catch (e) { location.reload(); }
+    }
+
+    async function handleSearch() {
+        const key = document.getElementById('searchInput').value.trim();
+        const resDiv = document.getElementById('searchResults');
+        if(!key) { resDiv.innerHTML = ""; return; }
+
+        try {
+            const resp = await fetch(`${WEB_URL}?action=search&name=${encodeURIComponent(key)}`);
+            const results = await resp.json();
+            
+            resDiv.innerHTML = "";
+            results.forEach(res => {
+                const colorMap = { red: '#ff453a', yellow: '#ffd60a', green: '#32d74b' };
+                const div = document.createElement('div');
+                div.className = "result-item";
+                div.style.borderColor = colorMap[res.level];
+                
+                div.innerHTML = `
+                    <div style="font-size:18px; font-weight:bold; color:${colorMap[res.level]}">${res.name}</div>
+                    <div style="font-size:13px; color:#aaa; margin-top:5px;"><b>Order:</b> ${res.order} | <b>Change:</b> ${res.change}</div>
+                    <div style="margin-top:10px; border-top:1px solid #333; padding-top:8px; font-size:14px;">
+                        ${res.issueArray.map(i => `• ${i.prob} <br> <span style="color:#888;">-> ${i.ans}</span>`).join('<br>')}
+                    </div>
+                `;
+                resDiv.appendChild(div);
+            });
+        } catch(e) { console.log("Search error"); }
+    }
+</script>
+</body>
+</html>
